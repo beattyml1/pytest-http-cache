@@ -1,0 +1,135 @@
+# Tests on every push and pull request; publishes to TestPyPI from `develop` and to
+# PyPI from `main`, in both cases only after the full test matrix passes.
+#
+# Publishing uses PyPI Trusted Publishing (OIDC) — no API tokens are stored here. Before
+# the first release, register this repository as a trusted publisher:
+#   PyPI:     https://pypi.org/manage/account/publishing/
+#   TestPyPI: https://test.pypi.org/manage/account/publishing/
+# with workflow name `ci.yml` and environment `pypi` / `testpypi` respectively.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays: catch upstream breakage in the networked tests
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests (py${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+        os: [ubuntu-latest]
+        include:
+          # The proxy binds real sockets and intercepts TLS, so cover a second platform.
+          - python: "3.12"
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: poetry
+
+      - name: Check pyproject and lock file agree
+        run: poetry check --lock
+
+      - name: Install
+        run: poetry install --no-interaction
+
+      - name: Test
+        run: poetry run pytest -q
+
+  network:
+    name: networked tests
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Poetry
+        run: pipx install poetry
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: poetry
+      - run: poetry install --no-interaction
+      - name: Test against real hosts
+        run: poetry run pytest -q -m network
+
+  testpypi:
+    name: publish to TestPyPI
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/pytest-http-cache
+    permissions:
+      id-token: write # required for trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: poetry
+
+      - name: Stamp a unique dev version
+        # TestPyPI refuses a re-upload of an existing version, so every develop build
+        # gets its own: 0.1.0 -> 0.1.0.dev42.
+        run: poetry version "$(poetry version --short).dev${{ github.run_number }}"
+
+      - name: Build
+        run: poetry build
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  pypi:
+    name: publish to PyPI
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pytest-http-cache
+    permissions:
+      id-token: write # required for trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: poetry
+
+      - name: Build
+        run: poetry build
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # A main push without a version bump is a no-op rather than a failed run, so
+          # releasing is simply a matter of bumping `version` in pyproject.toml.
+          skip-existing: true

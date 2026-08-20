@@ -1,0 +1,29 @@
+# Byte-compiled / cached
+__pycache__/
+*.py[cod]
+*.so
+
+# Packaging / distribution
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+
+# Test and tooling caches
+.pytest_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Recorded responses are meant to be committed, so `.http-cache/` is deliberately not
+# ignored. Uncomment if you would rather keep recordings out of the repository.
+# .http-cache/
+
+# OS noise
+.DS_Store

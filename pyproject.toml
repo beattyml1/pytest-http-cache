@@ -1,0 +1,52 @@
+[project]
+name = "pytest-http-cache"
+version = "0.1.0"
+description = "Record and replay real HTTP traffic in pytest so tests run offline and third-party changes can't break them."
+authors = [
+    {name = "matthew",email = "beattyml1@gmail.com"}
+]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+keywords = ["pytest", "http", "cache", "record", "replay", "proxy", "offline"]
+classifiers = [
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pytest (>=7.0)",
+    # Capped at <12 deliberately: mitmproxy 12.2.3 with pyOpenSSL 26 fails TLS setup
+    # ("Expecting x509.Name object") when several proxies run in one process. Widen once
+    # a 12.x release is verified against the suite.
+    "mitmproxy (>=11.0,<12)",
+]
+
+[project.urls]
+Homepage = "https://github.com/beattyml1/pytest-http-cache"
+
+[project.entry-points.pytest11]
+http_cache = "pytest_http_cache.plugin"
+
+[tool.poetry]
+packages = [{include = "pytest_http_cache"}]
+
+# Client libraries are test-only: the plugin never imports them at runtime.
+[tool.poetry.group.dev.dependencies]
+httpx = ">=0.27"
+requests = ">=2.31"
+aiohttp = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The plugin under test is loaded explicitly per sub-session, never into our own.
+addopts = "-p no:http_cache -m 'not network'"
+markers = [
+    "network: needs real internet access; deselected by default.",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
