@@ -59,8 +59,9 @@ record misses) | `record` | `replay` (miss → error) | `refresh` (always re-rec
 `http_cache_local` is set; when unset they are also added to `NO_PROXY` so local servers are hit directly.
 
 ## Dependencies
-- Runtime: `pytest>=7`, `mitmproxy>=11,<12` (which brings `cryptography`, `h2`, `kaitaistruct`, `asgiref`, and friends).
-  The upper bound is deliberate: mitmproxy 12.2.3 with pyOpenSSL 26 fails TLS setup with `Expecting x509.Name object`.
+- Runtime: `pytest>=7`, `mitmproxy>=11` (which brings `cryptography`, `h2`, `kaitaistruct`, `asgiref`, and friends).
+  Verified against mitmproxy 12.2.3 on Python 3.12/3.13, with both the locked dependency set and the newest
+  `cryptography`/`pyOpenSSL` releases.
 - Dev/test only: `httpx`, `requests`, `aiohttp` — used to prove all three clients work.
 - No dependency on `httpx`/`requests`/`aiohttp` at runtime.
 

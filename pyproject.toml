@@ -1,6 +1,6 @@
 [project]
 name = "pytest-http-cache"
-version = "0.1.0"
+version = "0.1.1"
 description = "Record and replay real HTTP traffic in pytest so tests run offline and third-party changes can't break them."
 authors = [
     {name = "matthew",email = "beattyml1@gmail.com"}
@@ -14,14 +14,13 @@ classifiers = [
     "Framework :: Pytest",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Testing",
 ]
 dependencies = [
     "pytest (>=7.0)",
-    # Capped at <12 deliberately: mitmproxy 12.2.3 with pyOpenSSL 26 fails TLS setup
-    # ("Expecting x509.Name object") when several proxies run in one process. Widen once
-    # a 12.x release is verified against the suite.
-    "mitmproxy (>=11.0,<12)",
+    "mitmproxy (>=11.0)",
 ]
 
 [project.urls]

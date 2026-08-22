@@ -2,6 +2,12 @@
 
 Every sub-session loads the plugin explicitly with ``-p http_cache`` (the ``pytest11``
 entry-point name), because this project's own session disables it via ``addopts``.
+
+Sub-sessions run out of process. ``pytester``'s in-process runs restore ``sys.modules``
+afterwards, which leaves a second generation of any module the sub-session imported —
+and two generations of ``cryptography`` make mitmproxy's CA loading fail a type check
+(``Expecting x509.Name object``). Only ``parseconfig`` calls, which start no proxy, stay
+in process.
 """
 
 from __future__ import annotations
@@ -15,19 +21,19 @@ PLUGIN = ("-p", "http_cache")
 
 
 def test_options_are_registered(pytester: pytest.Pytester):
-    result = pytester.runpytest(*PLUGIN, "--help")
+    result = pytester.runpytest_subprocess(*PLUGIN, "--help")
     result.stdout.fnmatch_lines(["*--http-cache-mode*"])
     result.stdout.fnmatch_lines(["*--http-cache-clear*"])
 
 
 def test_ini_options_are_registered(pytester: pytest.Pytester):
-    result = pytester.runpytest(*PLUGIN, "--help")
+    result = pytester.runpytest_subprocess(*PLUGIN, "--help")
     result.stdout.fnmatch_lines(["*http_cache_dir*"])
     result.stdout.fnmatch_lines(["*http_cache_local*"])
 
 
 def test_marker_is_registered(pytester: pytest.Pytester):
-    result = pytester.runpytest(*PLUGIN, "--markers")
+    result = pytester.runpytest_subprocess(*PLUGIN, "--markers")
     result.stdout.fnmatch_lines(["*http_cache(mode=*"])
 
 
@@ -78,7 +84,7 @@ class TestMarkerOverrides:
                 assert http_cache.mode is HttpCacheMode.AUTO
             """
         )
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=2)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=2)
 
     def test_marker_enables_local_caching(self, pytester: pytest.Pytester):
         pytester.makepyfile(
@@ -90,7 +96,7 @@ class TestMarkerOverrides:
                 assert http_cache.settings.should_cache("127.0.0.1:8000")
             """
         )
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=1)
 
 
 class TestClearFlag:
@@ -103,7 +109,7 @@ class TestClearFlag:
         entry = pytester.path / ".http-cache/api.example.com/v1/GET.response.http"
         self.write_entry(entry)
         pytester.makepyfile("def test_noop(): pass")
-        pytester.runpytest(*PLUGIN, "--http-cache-clear").assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN, "--http-cache-clear").assert_outcomes(passed=1)
         assert not entry.exists()
 
     def test_clear_flag_with_a_pattern_is_selective(self, pytester: pytest.Pytester):
@@ -112,7 +118,7 @@ class TestClearFlag:
         self.write_entry(keep)
         self.write_entry(drop)
         pytester.makepyfile("def test_noop(): pass")
-        pytester.runpytest(*PLUGIN, "--http-cache-clear=https://drop.test")
+        pytester.runpytest_subprocess(*PLUGIN, "--http-cache-clear=https://drop.test")
         assert keep.exists()
         assert not drop.exists()
 
@@ -120,7 +126,7 @@ class TestClearFlag:
         entry = pytester.path / ".http-cache/api.example.com/v1/GET.response.http"
         self.write_entry(entry)
         pytester.makepyfile("def test_noop(): pass")
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=1)
         assert entry.exists()
 
 
@@ -135,7 +141,7 @@ class TestFixtureApi:
                 assert http_cache.hits == 0 and http_cache.misses == 0
             """
         )
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=1)
 
     def test_vary_writes_a_cacheconfig(self, pytester: pytest.Pytester):
         pytester.makepyfile(
@@ -149,7 +155,7 @@ class TestFixtureApi:
                 assert json.loads(config.read_text())["vary"]["query"] == ["page"]
             """
         )
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=1)
 
     def test_clear_from_a_test(self, pytester: pytest.Pytester):
         pytester.makepyfile(
@@ -162,4 +168,4 @@ class TestFixtureApi:
                 assert not entry.exists()
             """
         )
-        pytester.runpytest(*PLUGIN).assert_outcomes(passed=1)
+        pytester.runpytest_subprocess(*PLUGIN).assert_outcomes(passed=1)

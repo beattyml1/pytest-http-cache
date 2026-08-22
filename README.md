@@ -139,10 +139,10 @@ writes the response. See [SPEC.md](SPEC.md) for the design.
 
 ## Dependencies
 
-`pytest` and `mitmproxy` (`>=11,<12` — 12.x currently breaks TLS setup with recent pyOpenSSL).
-Client libraries are never imported unless you use them.
+`pytest` and `mitmproxy` (`>=11`, tested against 12.2.3). Client libraries are never imported
+unless you use them.
 
-Tested on CPython 3.11–3.13, Linux and macOS. Windows is not supported: cache directories are
+Tested on CPython 3.12–3.13, Linux and macOS. Windows is not supported: cache directories are
 named `host:port`, and `:` is not a legal path character there.
 
 ## Status
